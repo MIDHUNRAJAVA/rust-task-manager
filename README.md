@@ -173,6 +173,6 @@ James Bond sees his 3 tasks:
 
 ![Staff task list](docs/screenshots/staff-tasks.jpg)
 
-The 2FA check, where a code can be used only once:
+The 2FA check, where a code works once and allows 5 attempts:
 
 ![2FA verification code](docs/screenshots/code-verify-2fa.jpg)
