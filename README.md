@@ -65,6 +65,10 @@ curl -s $API/auth/verify-2fa -H 'Content-Type: application/json' -d '{"login_cha
 curl -s $API/tasks/view-my-tasks -H "Authorization: Bearer <token>"
 ```
 
+## Validate with Swagger
+
+Open http://127.0.0.1:8000/docs while the API is running (the page loads Swagger UI from a CDN, so it needs internet access). Run `/seed/users`, `/auth/login`, `/dev/email-logs/latest` and `/auth/verify-2fa` in that order, then click **Authorize** and paste the `access_token`. The raw OpenAPI file is at `/openapi.json`.
+
 ## Validate with Bruno
 
 Open the `bruno/` folder in Bruno, choose the **Local** environment and run the collection. It covers every endpoint in workflow order and passes IDs, codes and tokens between requests automatically.

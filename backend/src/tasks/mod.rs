@@ -7,6 +7,7 @@ use axum::{
     routing::{get, post},
 };
 use redis::AsyncCommands;
+use utoipa::OpenApi;
 use uuid::Uuid;
 
 use crate::{
@@ -16,6 +17,10 @@ use crate::{
 };
 use models::*;
 
+#[derive(OpenApi)]
+#[openapi(paths(list_tasks, create_task, assign_tasks, view_my_tasks))]
+pub struct TasksApi;
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/tasks", get(list_tasks).post(create_task))
@@ -23,6 +28,12 @@ pub fn router() -> Router<AppState> {
         .route("/tasks/view-my-tasks", get(view_my_tasks))
 }
 
+/// List all tasks (admin)
+#[utoipa::path(get, path = "/tasks", tag = "Tasks", security(("bearer" = [])), responses(
+    (status = 200, description = "All tasks, oldest first", body = TaskList),
+    (status = 401, description = "Missing or invalid token"),
+    (status = 403, description = "Admin only"),
+))]
 async fn list_tasks(State(state): State<AppState>, user: AuthUser) -> AppResult<Json<TaskList>> {
     user.require_admin()?;
     let tasks = sqlx::query_as(
@@ -38,6 +49,13 @@ async fn list_tasks(State(state): State<AppState>, user: AuthUser) -> AppResult<
 // Admin handlers take the body as a `Result` so that the role check runs before a bad body
 // is rejected: staff always get 403.
 
+/// Create a task (admin)
+#[utoipa::path(post, path = "/tasks", tag = "Tasks", request_body = CreateTask, security(("bearer" = [])), responses(
+    (status = 201, description = "Task created", body = Task),
+    (status = 400, description = "Blank title or invalid value"),
+    (status = 401, description = "Missing or invalid token"),
+    (status = 403, description = "Admin only"),
+))]
 async fn create_task(
     State(state): State<AppState>,
     user: AuthUser,
@@ -65,6 +83,14 @@ async fn create_task(
     Ok((StatusCode::CREATED, Json(task)))
 }
 
+/// Assign tasks to a user (admin)
+#[utoipa::path(post, path = "/tasks/assign", tag = "Tasks", request_body = AssignTasks, security(("bearer" = [])), responses(
+    (status = 200, description = "Tasks assigned", body = AssignedTasks),
+    (status = 400, description = "No task ids"),
+    (status = 401, description = "Missing or invalid token"),
+    (status = 403, description = "Admin only"),
+    (status = 404, description = "Unknown task or user; nothing is changed"),
+))]
 async fn assign_tasks(
     State(state): State<AppState>,
     user: AuthUser,
@@ -129,6 +155,11 @@ async fn assign_tasks(
     }))
 }
 
+/// The caller's own tasks, with cache metadata
+#[utoipa::path(get, path = "/tasks/view-my-tasks", tag = "Tasks", security(("bearer" = [])), responses(
+    (status = 200, description = "cache.hit is false on the first call, then true", body = MyTasksResponse),
+    (status = 401, description = "Missing or invalid token"),
+))]
 async fn view_my_tasks(
     State(state): State<AppState>,
     user: AuthUser,

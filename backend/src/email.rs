@@ -9,6 +9,7 @@ use axum::{
 use chrono::{DateTime, Utc};
 use redis::AsyncCommands;
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
@@ -51,7 +52,7 @@ pub struct LatestEmailQuery {
     email: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct EmailLogResponse {
     to_email: String,
     subject: String,
@@ -59,6 +60,14 @@ pub struct EmailLogResponse {
     created_at: DateTime<Utc>,
 }
 
+/// Latest verification code (development only)
+#[utoipa::path(get, path = "/dev/email-logs/latest", tag = "Auth",
+    params(("email" = Option<String>, Query, description = "Only emails sent to this address")),
+    responses(
+        (status = 200, description = "Latest code", body = EmailLogResponse),
+        (status = 404, description = "No email found, or its code has expired"),
+    )
+)]
 pub async fn latest_email_log(
     State(state): State<AppState>,
     Query(query): Query<LatestEmailQuery>,

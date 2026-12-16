@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod config;
+mod docs;
 pub mod email;
 pub mod error;
 pub mod jwt;
@@ -14,5 +15,6 @@ pub fn build_app(state: AppState) -> Router {
     Router::new()
         .merge(auth::router(&state.config))
         .merge(tasks::router())
+        .merge(docs::router())
         .with_state(state)
 }

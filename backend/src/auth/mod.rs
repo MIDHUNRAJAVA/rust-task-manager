@@ -10,6 +10,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use tokio::task::spawn_blocking;
+use utoipa::{OpenApi, ToSchema};
 use uuid::Uuid;
 
 use crate::{
@@ -19,6 +20,10 @@ use crate::{
     jwt::issue_token,
     state::AppState,
 };
+
+#[derive(OpenApi)]
+#[openapi(paths(seed_users, login, email::latest_email_log, verify_2fa))]
+pub struct AuthApi;
 
 pub fn router(config: &Config) -> Router<AppState> {
     let router = Router::new()
@@ -35,7 +40,7 @@ pub fn router(config: &Config) -> Router<AppState> {
 }
 
 /// A user as returned by the API. The password hash is deliberately not part of it.
-#[derive(Serialize, FromRow)]
+#[derive(Serialize, FromRow, ToSchema)]
 struct UserResponse {
     id: Uuid,
     full_name: String,
@@ -43,31 +48,31 @@ struct UserResponse {
     role: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct SeedResponse {
     users: Vec<UserResponse>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct LoginRequest {
     email: String,
     password: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct LoginResponse {
     login_challenge_id: Uuid,
     expires_in_seconds: i64,
     message: &'static str,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct VerifyRequest {
     login_challenge_id: Uuid,
     code: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct TokenResponse {
     access_token: String,
     token_type: &'static str,
@@ -75,6 +80,10 @@ struct TokenResponse {
     user: UserResponse,
 }
 
+/// Create Admin and James Bond (development only)
+#[utoipa::path(post, path = "/seed/users", tag = "Auth", responses(
+    (status = 200, description = "Both users; existing ones are left unchanged", body = SeedResponse),
+))]
 async fn seed_users(State(state): State<AppState>) -> AppResult<Json<SeedResponse>> {
     let config = &state.config;
     let (admin_password, staff_password) =
@@ -116,6 +125,10 @@ async fn seed_users(State(state): State<AppState>) -> AppResult<Json<SeedRespons
 }
 
 /// Step one of login: checks the password, then emails a one-time code.
+#[utoipa::path(post, path = "/auth/login", tag = "Auth", request_body = LoginRequest, responses(
+    (status = 200, description = "Challenge created; no JWT yet", body = LoginResponse),
+    (status = 401, description = "Invalid email or password"),
+))]
 async fn login(
     State(state): State<AppState>,
     AppJson(body): AppJson<LoginRequest>,
@@ -156,6 +169,10 @@ async fn login(
 }
 
 /// Step two of login: exchanges a valid one-time code for a JWT.
+#[utoipa::path(post, path = "/auth/verify-2fa", tag = "Auth", request_body = VerifyRequest, responses(
+    (status = 200, description = "JWT issued", body = TokenResponse),
+    (status = 401, description = "Wrong, expired or already used code"),
+))]
 async fn verify_2fa(
     State(state): State<AppState>,
     AppJson(body): AppJson<VerifyRequest>,

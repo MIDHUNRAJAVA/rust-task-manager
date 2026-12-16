@@ -3,9 +3,10 @@ use std::collections::HashSet;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
-#[derive(Default, Serialize, Deserialize, sqlx::Type)]
+#[derive(Default, Serialize, Deserialize, sqlx::Type, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum TaskStatus {
@@ -15,7 +16,7 @@ pub enum TaskStatus {
     Done,
 }
 
-#[derive(Default, Serialize, Deserialize, sqlx::Type)]
+#[derive(Default, Serialize, Deserialize, sqlx::Type, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum TaskPriority {
@@ -25,7 +26,7 @@ pub enum TaskPriority {
     High,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct CreateTask {
     pub title: String,
     #[serde(default)]
@@ -36,14 +37,14 @@ pub struct CreateTask {
     pub priority: TaskPriority,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct AssignTasks {
     /// A set, so an id repeated in the request counts once.
     pub task_ids: HashSet<Uuid>,
     pub assignee_email: String,
 }
 
-#[derive(Serialize, FromRow)]
+#[derive(Serialize, FromRow, ToSchema)]
 pub struct Task {
     pub id: Uuid,
     pub title: String,
@@ -57,32 +58,32 @@ pub struct Task {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct TaskList {
     pub tasks: Vec<Task>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct AssignedTasks {
     pub assigned_count: usize,
     pub tasks: Vec<Task>,
 }
 
 /// The part of the view-my-tasks response that is cached in Redis.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, ToSchema)]
 pub struct MyTasks {
     pub user: TaskUser,
     pub tasks: Vec<MyTask>,
     pub summary: Summary,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, ToSchema)]
 pub struct TaskUser {
     pub email: String,
     pub role: String,
 }
 
-#[derive(Serialize, Deserialize, FromRow)]
+#[derive(Serialize, Deserialize, FromRow, ToSchema)]
 pub struct MyTask {
     pub id: Uuid,
     pub title: String,
@@ -91,19 +92,19 @@ pub struct MyTask {
     pub assigned_to: String,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, ToSchema)]
 pub struct Summary {
     pub total_assigned_tasks: usize,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct MyTasksResponse {
     #[serde(flatten)]
     pub my_tasks: MyTasks,
     pub cache: CacheInfo,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct CacheInfo {
     pub hit: bool,
 }
