@@ -1,0 +1,20 @@
+meta {
+  name: 17 Admin list all tasks
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/tasks
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.tasks: isDefined
+}

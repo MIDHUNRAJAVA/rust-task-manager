@@ -18,9 +18,21 @@ use models::*;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/tasks", post(create_task))
+        .route("/tasks", get(list_tasks).post(create_task))
         .route("/tasks/assign", post(assign_tasks))
         .route("/tasks/view-my-tasks", get(view_my_tasks))
+}
+
+async fn list_tasks(State(state): State<AppState>, user: AuthUser) -> AppResult<Json<TaskList>> {
+    user.require_admin()?;
+    let tasks = sqlx::query_as(
+        "SELECT t.*, u.email AS assigned_to
+         FROM tasks t LEFT JOIN users u ON u.id = t.assigned_to_id
+         ORDER BY t.created_at, t.id",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(TaskList { tasks }))
 }
 
 // Admin handlers take the body as a `Result` so that the role check runs before a bad body

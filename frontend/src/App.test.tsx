@@ -65,28 +65,34 @@ test('login, then 2FA, then the task list from the API', async () => {
   expect(list[1]?.headers).toMatchObject({ Authorization: 'Bearer jwt-1' })
 })
 
-test('admin creates and assigns a task, the list survives a refresh, and logout clears it', async () => {
+test('admin creates and assigns a task, and sees it again after logging back in', async () => {
   saveSession({ token: 'jwt-1', user: admin })
   const task = { ...myTasks.tasks[0], description: '', assigned_to: null }
-  mockApi({
+  const assigned = { ...task, assigned_to: bond.email }
+  const routes: Record<string, [number, unknown]> = {
+    'GET /api/tasks': [200, { tasks: [] }],
     'POST /api/tasks': [201, task],
-    'POST /api/tasks/assign': [200, { assigned_count: 1, tasks: [{ ...task, assigned_to: bond.email }] }],
-  })
+    'POST /api/tasks/assign': [200, { assigned_count: 1, tasks: [assigned] }],
+  }
+  mockApi(routes)
   renderApp()
-  expect(screen.getByText(/No tasks yet/)).toBeTruthy()
+  await screen.findByText(/No tasks yet/)
 
+  routes['GET /api/tasks'] = [200, { tasks: [task] }]
   type('Title', task.title)
   fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
   fireEvent.click(await screen.findByLabelText(`Select ${task.title}`))
+  routes['GET /api/tasks'] = [200, { tasks: [assigned] }]
   fireEvent.click(screen.getByRole('button', { name: 'Assign 1 selected to James Bond' }))
   await screen.findByRole('cell', { name: bond.email })
 
-  cleanup()
-  renderApp()
-  expect(screen.getByRole('cell', { name: bond.email })).toBeTruthy()
-
   fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
   expect(sessionStorage.length).toBe(0)
+
+  cleanup()
+  saveSession({ token: 'jwt-3', user: admin })
+  renderApp()
+  await screen.findByRole('cell', { name: bond.email })
 })
 
 test('staff sees loading, then tasks, total and cache state from a single request', async () => {

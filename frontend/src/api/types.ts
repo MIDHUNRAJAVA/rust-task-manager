@@ -18,7 +18,7 @@ export interface TaskSummary {
   assigned_to: string | null
 }
 
-/** A full task, as returned by POST /tasks and POST /tasks/assign. */
+/** A full task, as returned by the admin endpoints. */
 export interface Task extends TaskSummary {
   description: string | null
   created_by_id: string

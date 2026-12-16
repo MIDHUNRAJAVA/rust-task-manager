@@ -58,6 +58,11 @@ pub struct Task {
 }
 
 #[derive(Serialize)]
+pub struct TaskList {
+    pub tasks: Vec<Task>,
+}
+
+#[derive(Serialize)]
 pub struct AssignedTasks {
     pub assigned_count: usize,
     pub tasks: Vec<Task>,

@@ -77,6 +77,7 @@ Open the `bruno/` folder in Bruno, choose the **Local** environment and run the 
 | `POST /auth/login` | Check the password, create a 2FA challenge, send the code |
 | `GET /dev/email-logs/latest` | Latest code, with optional `?email=` (development only) |
 | `POST /auth/verify-2fa` | Exchange the code for a JWT |
+| `GET /tasks` | List all tasks (admin). Added to the assignment's list so the admin screen keeps its history |
 | `POST /tasks` | Create a task (admin) |
 | `POST /tasks/assign` | Assign tasks: `{"task_ids": [...], "assignee_email": "..."}` (admin) |
 | `GET /tasks/view-my-tasks` | The caller's tasks, with cache metadata |
@@ -138,7 +139,7 @@ cd frontend && npm test
 
 - **2FA:** codes expire after 5 minutes and work once. Postgres stores only an Argon2 hash of the code. Email is simulated: in development the code is printed to the console and kept in Redis until it expires.
 - **Cache:** one Redis key per user with a 60-second TTL. Assigning tasks clears the cache of the new and the previous assignee. If Redis is down, tasks are read from the database.
-- **Known limits:** there is no limit on 2FA attempts. There is no endpoint to list all tasks, so the admin screen shows the tasks created in the current session.
+- **Known limits:** there is no limit on 2FA attempts.
 - **Development only:** set `ENABLE_DEV_ENDPOINTS=false` outside local development to turn off the seed and email log endpoints.
 
 ## Screenshots

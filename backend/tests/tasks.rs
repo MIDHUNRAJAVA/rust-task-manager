@@ -113,9 +113,29 @@ async fn staff_gets_403_even_with_an_invalid_body(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn admin_lists_all_tasks_and_staff_cannot(db: PgPool) {
+    let app = TestApp::new(db).await;
+    let (_, admin) = app.user_with_token("admin@example.com", "admin").await;
+    let (_, staff) = app.user_with_token(STAFF_EMAIL, "staff").await;
+    let ids = create_tasks(&app, &admin, 2).await;
+    assign(&app, &admin, &ids[..1], STAFF_EMAIL).await;
+
+    let (status, body) = app.send("GET", "/tasks", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["tasks"].as_array().unwrap().len(), 2);
+    assert_eq!(body["tasks"][0]["id"], ids[0]);
+    assert_eq!(body["tasks"][0]["assigned_to"], STAFF_EMAIL);
+    assert_eq!(body["tasks"][1]["assigned_to"], Value::Null);
+
+    let (status, _) = app.send("GET", "/tasks", Some(&staff), None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[sqlx::test]
 async fn missing_token_gets_401(db: PgPool) {
     let app = TestApp::new(db).await;
     for (method, path) in [
+        ("GET", "/tasks"),
         ("POST", "/tasks"),
         ("POST", "/tasks/assign"),
         ("GET", "/tasks/view-my-tasks"),

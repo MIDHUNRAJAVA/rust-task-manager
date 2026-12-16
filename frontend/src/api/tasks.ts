@@ -1,6 +1,10 @@
 import { request } from './client'
 import type { MyTasks, NewTask, Task } from './types'
 
+export function listTasks() {
+  return request<{ tasks: Task[] }>('/tasks', { auth: true })
+}
+
 export function createTask(task: NewTask) {
   return request<Task>('/tasks', { method: 'POST', body: task, auth: true })
 }
