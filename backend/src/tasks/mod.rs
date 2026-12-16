@@ -17,6 +17,8 @@ use crate::{
 };
 use models::*;
 
+const MAX_TITLE_LENGTH: usize = 200;
+
 #[derive(OpenApi)]
 #[openapi(paths(list_tasks, create_task, assign_tasks, view_my_tasks))]
 pub struct TasksApi;
@@ -52,7 +54,7 @@ async fn list_tasks(State(state): State<AppState>, user: AuthUser) -> AppResult<
 /// Create a task (admin)
 #[utoipa::path(post, path = "/tasks", tag = "Tasks", request_body = CreateTask, security(("bearer" = [])), responses(
     (status = 201, description = "Task created", body = Task),
-    (status = 400, description = "Blank title or invalid value"),
+    (status = 400, description = "Blank or too long title, or invalid value"),
     (status = 401, description = "Missing or invalid token"),
     (status = 403, description = "Admin only"),
 ))]
@@ -66,6 +68,11 @@ async fn create_task(
     let title = input.title.trim();
     if title.is_empty() {
         return Err(AppError::BadRequest("title must not be blank".into()));
+    }
+    if title.chars().count() > MAX_TITLE_LENGTH {
+        return Err(AppError::BadRequest(format!(
+            "title must be at most {MAX_TITLE_LENGTH} characters"
+        )));
     }
 
     let task = sqlx::query_as(
@@ -102,9 +109,10 @@ async fn assign_tasks(
         return Err(AppError::BadRequest("task_ids must not be empty".into()));
     }
     let task_ids = Vec::from_iter(input.task_ids);
+    let assignee_email = input.assignee_email.trim().to_lowercase();
 
     let assignee_id: Uuid = sqlx::query_scalar("SELECT id FROM users WHERE email = $1")
-        .bind(&input.assignee_email)
+        .bind(&assignee_email)
         .fetch_optional(&state.db)
         .await?
         .ok_or_else(|| AppError::NotFound("assignee not found".into()))?;
@@ -134,7 +142,7 @@ async fn assign_tasks(
     )
     .bind(assignee_id)
     .bind(&task_ids)
-    .bind(&input.assignee_email)
+    .bind(&assignee_email)
     .fetch_all(&mut *tx)
     .await?;
     tx.commit().await?;

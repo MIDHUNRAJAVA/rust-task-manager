@@ -28,7 +28,7 @@ export function TaskForm({ onCreated }: { onCreated?: (task: Task) => void }) {
     <form onSubmit={submit}>
       <label>
         Title
-        <input value={title} onChange={(e) => setTitle(e.target.value)} required />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />
       </label>
       <label>
         Description

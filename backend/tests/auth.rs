@@ -143,6 +143,30 @@ async fn wrong_code_is_rejected(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn correct_code_is_rejected_after_five_wrong_ones(db: PgPool) {
+    let app = TestApp::new(db).await;
+    let login = seed_and_login(&app).await;
+    let code = latest_code(&app).await;
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    for _ in 0..5 {
+        let (status, _) = verify(&app, &login, wrong).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+    let (status, _) = verify(&app, &login, &code).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+#[sqlx::test]
+async fn login_email_ignores_case(db: PgPool) {
+    let app = TestApp::new(db).await;
+    seed_and_login(&app).await;
+    let config = &app.state.config;
+    let email = format!(" {} ", config.seed_admin_email.to_uppercase());
+    let (status, _) = login(&app, &email, &config.seed_admin_password).await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[sqlx::test]
 async fn code_is_not_stored_in_plain_text(db: PgPool) {
     let app = TestApp::new(db).await;
     seed_and_login(&app).await;
@@ -166,7 +190,12 @@ async fn dev_endpoints_are_404_when_disabled(db: PgPool) {
     let mut config = (*app.state.config).clone();
     config.enable_dev_endpoints = false;
     let app = TestApp::with_config(db, config).await;
-    for (method, path) in [("POST", "/seed/users"), ("GET", "/dev/email-logs/latest")] {
+    for (method, path) in [
+        ("POST", "/seed/users"),
+        ("GET", "/dev/email-logs/latest"),
+        ("GET", "/docs"),
+        ("GET", "/openapi.json"),
+    ] {
         let (status, _) = app.send(method, path, None, None).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
     }

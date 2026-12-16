@@ -39,6 +39,12 @@ impl IntoResponse for AppError {
 
 impl From<sqlx::Error> for AppError {
     fn from(e: sqlx::Error) -> Self {
+        // Postgres text cannot hold a null character (error 22021).
+        if e.as_database_error()
+            .is_some_and(|e| e.code().as_deref() == Some("22021"))
+        {
+            return Self::BadRequest("text contains an invalid character".into());
+        }
         Self::Internal(e.into())
     }
 }

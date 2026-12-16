@@ -21,6 +21,8 @@ use crate::{
     state::AppState,
 };
 
+const MAX_CODE_ATTEMPTS: i32 = 5;
+
 #[derive(OpenApi)]
 #[openapi(paths(seed_users, login, email::latest_email_log, verify_2fa))]
 pub struct AuthApi;
@@ -134,10 +136,11 @@ async fn login(
     AppJson(body): AppJson<LoginRequest>,
 ) -> AppResult<Json<LoginResponse>> {
     let invalid = || AppError::Unauthorized("invalid email or password".into());
+    let email = body.email.trim().to_lowercase();
 
     let (user_id, hashed_password): (Uuid, String) =
         sqlx::query_as("SELECT id, hashed_password FROM users WHERE email = $1")
-            .bind(&body.email)
+            .bind(&email)
             .fetch_optional(&state.db)
             .await?
             .ok_or_else(invalid)?;
@@ -159,7 +162,7 @@ async fn login(
     .execute(&state.db)
     .await?;
 
-    email::send_login_code(&state, login_challenge_id, &body.email, &code).await?;
+    email::send_login_code(&state, login_challenge_id, &email, &code).await?;
 
     Ok(Json(LoginResponse {
         login_challenge_id,
@@ -171,7 +174,7 @@ async fn login(
 /// Step two of login: exchanges a valid one-time code for a JWT.
 #[utoipa::path(post, path = "/auth/verify-2fa", tag = "Auth", request_body = VerifyRequest, responses(
     (status = 200, description = "JWT issued", body = TokenResponse),
-    (status = 401, description = "Wrong, expired or already used code"),
+    (status = 401, description = "Wrong, expired or used code, or more than 5 attempts"),
 ))]
 async fn verify_2fa(
     State(state): State<AppState>,
@@ -179,12 +182,18 @@ async fn verify_2fa(
 ) -> AppResult<Json<TokenResponse>> {
     let invalid = || AppError::Unauthorized("invalid or expired code".into());
 
-    let (user_id, code_hash): (Uuid, String) =
-        sqlx::query_as("SELECT user_id, code_hash FROM login_challenges WHERE id = $1")
-            .bind(body.login_challenge_id)
-            .fetch_optional(&state.db)
-            .await?
-            .ok_or_else(invalid)?;
+    // The attempt is counted before the code is checked, so parallel guesses cannot get past
+    // the limit.
+    let (user_id, code_hash): (Uuid, String) = sqlx::query_as(
+        "UPDATE login_challenges SET attempts = attempts + 1
+         WHERE id = $1 AND attempts < $2 AND used_at IS NULL AND expires_at > now()
+         RETURNING user_id, code_hash",
+    )
+    .bind(body.login_challenge_id)
+    .bind(MAX_CODE_ATTEMPTS)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(invalid)?;
     if !verify_secret(body.code, code_hash).await? {
         return Err(invalid());
     }

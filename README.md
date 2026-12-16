@@ -7,7 +7,9 @@ A small full-stack task app: a Rust API with email 2FA, admin/staff roles and pe
 
 ## Requirements
 
-Rust stable, Node.js 20+ and Docker with Compose.
+- Rust stable, 1.94 or later
+- Node.js 24.15 or later (or 22.22.2 or later in the 22 series)
+- Docker with Compose
 
 ## Backend setup
 
@@ -48,21 +50,34 @@ Click **Create demo users** on the login page, or run `curl -X POST http://127.0
 5. Click **Refresh**. The same tasks now come from the cache.
 6. Use **Try to create a task**. The API answers 403 and the page explains why.
 
-To start again with an empty database: `docker compose down -v`.
+To start again with an empty database, run `docker compose down -v`, then repeat the backend setup.
 
 ## Validate with curl
 
+Run this from the project root with the API running. It needs `jq` and goes through the whole workflow.
+
 ```bash
 API=http://127.0.0.1:8000
-curl -s -X POST $API/seed/users
-# 1. Log in: returns login_challenge_id, not a JWT
-curl -s $API/auth/login -H 'Content-Type: application/json' -d '{"email":"jamesbond@example.com","password":"<password>"}'
-# 2. Read the code (also printed in the API console)
-curl -s "$API/dev/email-logs/latest?email=jamesbond@example.com"
-# 3. Exchange it for a JWT
-curl -s $API/auth/verify-2fa -H 'Content-Type: application/json' -d '{"login_challenge_id":"<id>","code":"<code>"}'
-# 4. Run twice: cache.hit is false, then true
-curl -s $API/tasks/view-my-tasks -H "Authorization: Bearer <token>"
+source backend/.env
+
+post() { curl -s "$API$1" -H 'Content-Type: application/json' -H "Authorization: Bearer $3" -d "$2"; }
+login() {  # email, password -> JWT
+  ID=$(post /auth/login "{\"email\":\"$1\",\"password\":\"$2\"}" | jq -r .login_challenge_id)
+  CODE=$(curl -s "$API/dev/email-logs/latest?email=$1" | jq -r .code)
+  post /auth/verify-2fa "{\"login_challenge_id\":\"$ID\",\"code\":\"$CODE\"}" | jq -r .access_token
+}
+
+# Create the users, then 5 tasks as Admin, and assign the first 3 to James Bond
+curl -s -X POST $API/seed/users | jq
+ADMIN=$(login "$SEED_ADMIN_EMAIL" "$SEED_ADMIN_PASSWORD")
+IDS=$(for P in high medium low medium low; do post /tasks "{\"title\":\"Task ($P)\",\"priority\":\"$P\"}" "$ADMIN"; done | jq -sc '[.[].id][:3]')
+post /tasks/assign "{\"task_ids\":$IDS,\"assignee_email\":\"$SEED_STAFF_EMAIL\"}" "$ADMIN" | jq .assigned_count
+
+# As James Bond: creating a task is refused, then cache.hit is false, then true
+BOND=$(login "$SEED_STAFF_EMAIL" "$SEED_STAFF_PASSWORD")
+post /tasks '{"title":"Not allowed"}' "$BOND" | jq
+curl -s $API/tasks/view-my-tasks -H "Authorization: Bearer $BOND" | jq
+curl -s $API/tasks/view-my-tasks -H "Authorization: Bearer $BOND" | jq .cache
 ```
 
 ## Validate with Swagger
@@ -85,6 +100,7 @@ Open the `bruno/` folder in Bruno, choose the **Local** environment and run the 
 | `POST /tasks` | Create a task (admin) |
 | `POST /tasks/assign` | Assign tasks: `{"task_ids": [...], "assignee_email": "..."}` (admin) |
 | `GET /tasks/view-my-tasks` | The caller's tasks, with cache metadata |
+| `GET /docs`, `GET /openapi.json` | Swagger UI and the OpenAPI file (development only) |
 
 ## Final response
 
@@ -141,10 +157,11 @@ cd frontend && npm test
 
 ## Design notes
 
-- **2FA:** codes expire after 5 minutes and work once. Postgres stores only an Argon2 hash of the code. Email is simulated: in development the code is printed to the console and kept in Redis until it expires.
-- **Cache:** one Redis key per user with a 60-second TTL. Assigning tasks clears the cache of the new and the previous assignee. If Redis is down, tasks are read from the database.
-- **Known limits:** there is no limit on 2FA attempts.
-- **Development only:** set `ENABLE_DEV_ENDPOINTS=false` outside local development to turn off the seed and email log endpoints.
+- **2FA:** codes expire after 5 minutes, work once and allow 5 attempts. Postgres stores only an Argon2 hash of the code. Email is simulated: in development the code is printed to the console and kept in Redis until it expires.
+- **Cache:** one Redis key per user with a 60-second TTL. Assigning tasks clears the cache of the new and the previous assignee. Assigning is the only way to update a task in this app, so it is the only place that clears the cache.
+- **If Redis is down:** the API needs Redis to start. If Redis stops later, tasks are read from the database, but login fails in development because the readable code is kept in Redis.
+- **Known limit:** if a user loads their tasks at the exact moment an admin assigns some, the old list can be cached until the TTL ends, so for up to 60 seconds.
+- **Development only:** set `ENABLE_DEV_ENDPOINTS=false` outside local development to turn off the seed, email log and Swagger endpoints. Change `JWT_SECRET` too.
 
 ## Screenshots
 

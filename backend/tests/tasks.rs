@@ -153,6 +153,8 @@ async fn invalid_input_gets_400(db: PgPool) {
     for (path, body) in [
         ("/tasks", json!({})),
         ("/tasks", json!({ "title": "  " })),
+        ("/tasks", json!({ "title": "x".repeat(201) })),
+        ("/tasks", json!({ "title": "null \0 character" })),
         ("/tasks", json!({ "title": "A", "status": "unknown" })),
         ("/tasks", json!({ "title": "A", "priority": "urgent" })),
         (

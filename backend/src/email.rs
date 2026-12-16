@@ -78,7 +78,7 @@ pub async fn latest_email_log(
              WHERE $1::text IS NULL OR to_email = $1
              ORDER BY created_at DESC LIMIT 1",
         )
-        .bind(query.email)
+        .bind(query.email.map(|email| email.trim().to_lowercase()))
         .fetch_optional(&state.db)
         .await?
         .ok_or_else(|| AppError::NotFound("no email found".into()))?;

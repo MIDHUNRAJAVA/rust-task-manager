@@ -1,4 +1,4 @@
-//! Swagger UI at `/docs`, generated from the handlers.
+//! Swagger UI at `/docs`, generated from the handlers. Development only.
 
 use axum::{Json, Router, response::Html, routing::get};
 use utoipa::{

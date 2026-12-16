@@ -12,9 +12,11 @@ use axum::Router;
 use crate::state::AppState;
 
 pub fn build_app(state: AppState) -> Router {
-    Router::new()
+    let mut router = Router::new()
         .merge(auth::router(&state.config))
-        .merge(tasks::router())
-        .merge(docs::router())
-        .with_state(state)
+        .merge(tasks::router());
+    if state.config.enable_dev_endpoints {
+        router = router.merge(docs::router());
+    }
+    router.with_state(state)
 }

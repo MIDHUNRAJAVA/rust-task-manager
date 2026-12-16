@@ -35,9 +35,9 @@ impl Config {
             two_factor_ttl_seconds: optional("TWO_FACTOR_TTL_SECONDS", "300").parse()?,
             cache_ttl_seconds: optional("CACHE_TTL_SECONDS", "60").parse()?,
             enable_dev_endpoints: optional("ENABLE_DEV_ENDPOINTS", "false").parse()?,
-            seed_admin_email: optional("SEED_ADMIN_EMAIL", "admin@example.com"),
+            seed_admin_email: optional("SEED_ADMIN_EMAIL", "admin@example.com").to_lowercase(),
             seed_admin_password: optional("SEED_ADMIN_PASSWORD", ""),
-            seed_staff_email: optional("SEED_STAFF_EMAIL", "jamesbond@example.com"),
+            seed_staff_email: optional("SEED_STAFF_EMAIL", "jamesbond@example.com").to_lowercase(),
             seed_staff_password: optional("SEED_STAFF_PASSWORD", ""),
         })
     }
