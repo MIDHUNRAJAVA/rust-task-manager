@@ -1,0 +1,33 @@
+meta {
+  name: 09 Create task 5
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/tasks
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+body:json {
+  {
+    "title": "Archive old reports",
+    "description": "Reports from last year",
+    "priority": "low",
+    "status": "todo"
+  }
+}
+
+vars:post-response {
+  taskId5: res.body.id
+}
+
+assert {
+  res.status: eq 201
+  res.body.id: isDefined
+}

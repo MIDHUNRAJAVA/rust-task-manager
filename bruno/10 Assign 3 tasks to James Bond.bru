@@ -1,0 +1,31 @@
+meta {
+  name: 10 Assign 3 tasks to James Bond
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/tasks/assign
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+body:json {
+  {
+    "task_ids": [
+      "{{taskId1}}",
+      "{{taskId2}}",
+      "{{taskId3}}"
+    ],
+    "assignee_email": "{{staffEmail}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.assigned_count: eq 3
+}

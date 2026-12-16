@@ -1,0 +1,33 @@
+meta {
+  name: 05 Create task 1
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/tasks
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+body:json {
+  {
+    "title": "Prepare mission brief",
+    "description": "Summarise the goals and risks",
+    "priority": "high",
+    "status": "todo"
+  }
+}
+
+vars:post-response {
+  taskId1: res.body.id
+}
+
+assert {
+  res.status: eq 201
+  res.body.id: isDefined
+}

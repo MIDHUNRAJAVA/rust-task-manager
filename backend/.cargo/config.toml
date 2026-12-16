@@ -1,0 +1,6 @@
+# Keeps builds and tests light on an 8-core, 16 GB laptop.
+[build]
+jobs = 4
+
+[env]
+RUST_TEST_THREADS = "2"

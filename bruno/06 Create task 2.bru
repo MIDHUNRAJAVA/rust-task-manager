@@ -1,0 +1,33 @@
+meta {
+  name: 06 Create task 2
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/tasks
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+body:json {
+  {
+    "title": "Check equipment",
+    "description": "Test every gadget",
+    "priority": "medium",
+    "status": "todo"
+  }
+}
+
+vars:post-response {
+  taskId2: res.body.id
+}
+
+assert {
+  res.status: eq 201
+  res.body.id: isDefined
+}

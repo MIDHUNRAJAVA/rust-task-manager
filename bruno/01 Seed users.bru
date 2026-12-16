@@ -1,0 +1,16 @@
+meta {
+  name: 01 Seed users
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/seed/users
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.users.length: eq 2
+}

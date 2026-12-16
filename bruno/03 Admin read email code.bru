@@ -1,0 +1,24 @@
+meta {
+  name: 03 Admin read email code
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/dev/email-logs/latest?email={{adminEmail}}
+  body: none
+  auth: none
+}
+
+params:query {
+  email: {{adminEmail}}
+}
+
+vars:post-response {
+  adminCode: res.body.code
+}
+
+assert {
+  res.status: eq 200
+  res.body.code: isDefined
+}

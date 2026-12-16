@@ -1,0 +1,27 @@
+meta {
+  name: 04 Admin verify 2FA
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/auth/verify-2fa
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "login_challenge_id": "{{adminChallengeId}}",
+    "code": "{{adminCode}}"
+  }
+}
+
+vars:post-response {
+  adminToken: res.body.access_token
+}
+
+assert {
+  res.status: eq 200
+  res.body.access_token: isDefined
+}

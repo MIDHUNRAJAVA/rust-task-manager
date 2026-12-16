@@ -1,0 +1,26 @@
+meta {
+  name: 14 James Bond create task is forbidden
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/tasks
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{staffToken}}
+}
+
+body:json {
+  {
+    "title": "Not allowed",
+    "priority": "low"
+  }
+}
+
+assert {
+  res.status: eq 403
+}

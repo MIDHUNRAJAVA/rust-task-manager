@@ -1,0 +1,24 @@
+meta {
+  name: 12 James Bond read email code
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/dev/email-logs/latest?email={{staffEmail}}
+  body: none
+  auth: none
+}
+
+params:query {
+  email: {{staffEmail}}
+}
+
+vars:post-response {
+  staffCode: res.body.code
+}
+
+assert {
+  res.status: eq 200
+  res.body.code: isDefined
+}

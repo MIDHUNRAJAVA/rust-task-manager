@@ -1,0 +1,28 @@
+meta {
+  name: 11 James Bond login
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{staffEmail}}",
+    "password": "{{staffPassword}}"
+  }
+}
+
+vars:post-response {
+  staffChallengeId: res.body.login_challenge_id
+}
+
+assert {
+  res.status: eq 200
+  res.body.login_challenge_id: isDefined
+  res.body.access_token: isUndefined
+}

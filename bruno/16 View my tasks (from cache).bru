@@ -1,0 +1,20 @@
+meta {
+  name: 16 View my tasks (from cache)
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/tasks/view-my-tasks
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{staffToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.cache.hit: eq true
+}
